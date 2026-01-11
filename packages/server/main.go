@@ -7,6 +7,7 @@ import (
 	"math"
 	"net"
 	"sync"
+	"vectordb/packages/minheap"
 )
 
 type VectorDB struct {
@@ -30,8 +31,8 @@ func (v *VectorDB) Get() map[string][]float64 {
 	return v.db
 }
 
-func (v *VectorDB) Search(vector []float64) []string {
-	var result []string
+func (v *VectorDB) Search(vector []float64, topk int) minheap.MinHeap {
+	var result minheap.MinHeap
 	v.RLock()
 	for id, vec := range v.db {
 		if len(vec) != len(vector) {
@@ -52,7 +53,7 @@ func (v *VectorDB) Search(vector []float64) []string {
 		score := dot / (math.Sqrt(a) * math.Sqrt(b))
 
 		if score > 0 {
-			result = append(result, id)
+			result.Push(minheap.Item{Score: score, Data: id}, topk)
 		}
 	}
 
@@ -89,12 +90,17 @@ func handle(conn net.Conn) {
 			fmt.Fprint(conn, "OK")
 		case "SEARCH":
 			values := req["vector"].([]interface{})
+			topk := 10
+
+			if req["topk"] != nil {
+				topk = req["topk"].(int)
+			}
 			vec := make([]float64, len(values))
 			for i, v := range values {
 				vec[i] = v.(float64)
 			}
 
-			result := db.Search(vec)
+			result := db.Search(vec, topk)
 
 			fmt.Fprintf(conn, "Result: %s", result)
 
