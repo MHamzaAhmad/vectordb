@@ -1,12 +1,21 @@
 package main
 
+/*
+#cgo LDFLAGS: -L../engine/target/release -lengine
+#include <stdlib.h>
+
+float dot_product(float* a, float* b, size_t len);
+float magnitude(float* a, float* b, size_t len);
+*/
+import "C"
+
 import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"math"
 	"net"
 	"sync"
+	"unsafe"
 	"vectordb/packages/minheap"
 )
 
@@ -39,18 +48,10 @@ func (v *VectorDB) Search(vector []float64, topk int) minheap.MinHeap {
 			continue
 		}
 
-		var dot, a, b float64
-		for i := range vec {
-			dot += vec[i] * vector[i]
-			a += vec[i] * vec[i]
-			b += vector[i] * vector[i]
-		}
+		dot := C.dot_product((*C.float)(unsafe.Pointer(&vec[0])), (*C.float)(unsafe.Pointer(&vector[0])), C.size_t(len(vec)))
+		mag := C.magnitude((*C.float)(unsafe.Pointer(&vec[0])), (*C.float)(unsafe.Pointer(&vector[0])), C.size_t(len(vec)))
 
-		if a == 0 || b == 0 {
-			continue
-		}
-
-		score := dot / (math.Sqrt(a) * math.Sqrt(b))
+		score := float64(dot / mag)
 
 		if score > 0 {
 			result.Push(minheap.Item{Score: score, Data: id}, topk)
