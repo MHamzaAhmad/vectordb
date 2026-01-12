@@ -4,8 +4,8 @@ package main
 #cgo LDFLAGS: -L../engine/target/release -lengine
 #include <stdlib.h>
 
-float dot_product(float* a, float* b, size_t len);
-float magnitude(float* a, float* b, size_t len);
+double dot_product(double* a, double* b, size_t len);
+double magnitude(double* a, double* b, size_t len);
 */
 import "C"
 
@@ -48,8 +48,8 @@ func (v *VectorDB) Search(vector []float64, topk int) minheap.MinHeap {
 			continue
 		}
 
-		dot := C.dot_product((*C.float)(unsafe.Pointer(&vec[0])), (*C.float)(unsafe.Pointer(&vector[0])), C.size_t(len(vec)))
-		mag := C.magnitude((*C.float)(unsafe.Pointer(&vec[0])), (*C.float)(unsafe.Pointer(&vector[0])), C.size_t(len(vec)))
+		dot := C.dot_product((*C.double)(unsafe.Pointer(&vec[0])), (*C.double)(unsafe.Pointer(&vector[0])), C.size_t(len(vec)))
+		mag := C.magnitude((*C.double)(unsafe.Pointer(&vec[0])), (*C.double)(unsafe.Pointer(&vector[0])), C.size_t(len(vec)))
 
 		score := float64(dot / mag)
 
@@ -80,6 +80,7 @@ func handle(conn net.Conn) {
 		cmd := req["cmd"].(string)
 
 		switch cmd {
+		// {"cmd": "SET", "vector": [0.2, 0.3, 0.1], "id": "apple"}
 		case "SET":
 			values := req["vector"].([]interface{})
 			vec := make([]float64, len(values))
@@ -89,12 +90,14 @@ func handle(conn net.Conn) {
 
 			db.Set(req["id"].(string), vec)
 			fmt.Fprint(conn, "OK")
+			// {"cmd": "SEARCH", "vector": [0.2, 0.4, 0.1], "topk": 10}
 		case "SEARCH":
 			values := req["vector"].([]interface{})
 			topk := 10
 
 			if req["topk"] != nil {
-				topk = req["topk"].(int)
+				topkFloat := req["topk"].(float64)
+				topk = int(topkFloat)
 			}
 			vec := make([]float64, len(values))
 			for i, v := range values {
